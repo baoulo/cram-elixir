@@ -2,14 +2,14 @@
 
 ## Setup
 
-Elixir `~> 1.18` and OTP 28. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1 in `.tool-versions`. CI runs that pair on `ubuntu-latest` and `macos-14`. The decoder needs Rust 1.91 or newer. samtools is the differential oracle and is not linked. Tests tagged `:samtools` are skipped when the binary is absent, and a report must say **not run** rather than passed.
+Elixir `~> 1.18`. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1 in `.tool-versions`. CI runs Elixir 1.20/OTP 29, 1.19/OTP 28, and 1.18/OTP 27 on `ubuntu-latest`, and builds precompiled NIFs for the five targets in `.github/workflows/ci.yml`. `:dev` and `:test` compile the decoder from source. Rust 1.91 or newer is required for that build. samtools is the differential oracle and is not linked. Tests tagged `:samtools` are skipped when the binary is absent, and a report must say **not run** rather than passed.
 
 ```shell
 mix deps.get
 mix ci
 ```
 
-`mix ci` runs the same Mix steps as `.github/workflows/ci.yml`: `compile --warnings-as-errors`, `format --check-formatted`, `credo --strict`, `doctor`, `test --cover`, and `docs --warnings-as-errors`.
+`mix ci` runs the same Mix steps as `.github/workflows/ci.yml`: `compile --warnings-as-errors`, `format --check-formatted`, `credo --strict`, `doctor`, `test --cover`, and `docs --warnings-as-errors`. It then runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` in `native/cram_nif`. The workflow runs those Cargo commands once, on Elixir 1.18 / OTP 27.
 
 `mix dialyzer` is optional and is not part of CI. Do not treat a green Dialyzer run as evidence that a parser is safe.
 

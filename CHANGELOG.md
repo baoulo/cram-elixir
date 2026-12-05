@@ -4,6 +4,9 @@
 
 Read CRAM 3.0 and 3.1. Inspection is Elixir. Record decoding and region queries are delegated to noodles-cram 0.103.0. Writing is unsupported.
 
+- CI and the release workflow build a precompiled NIF (NIF 2.15) for five targets. A prod install downloads the matching archive. `:dev` and `:test` compile from source.
+- `mix ci` runs `cargo fmt --check`, Clippy with warnings denied, and `cargo test` for `native/cram_nif`.
+
 ### Stage 5
 
 - Mutation tests cover length fields, ITF-8 prefixes, CRC bytes, oversized declarations, and truncation. No crashing input was minimized.

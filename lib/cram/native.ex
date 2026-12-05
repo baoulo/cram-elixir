@@ -3,41 +3,33 @@ defmodule CRAM.Native do
   Internal. Loads the noodles-cram NIF. Not part of the supported API.
   """
 
-  # Compiles `native/cram_nif` while this module is compiled. A missing shared
-  # library at runtime leaves the stubs below in place so inspection still works.
+  # Prod builds download a precompiled archive from the GitHub release.
+  # This checkout has no checksum file, and `:dev` / `:test` compile the crate.
 
-  @config Rustler.Compiler.compile_crate(
-            :cram,
-            [],
-            otp_app: :cram,
-            crate: :cram_nif,
-            path: "native/cram_nif",
-            mode: :release
-          )
+  mix_config = Mix.Project.config()
+  version = mix_config[:version]
+  github_url = mix_config[:source_url]
+  checksum_path = Path.expand("../../checksum-Elixir.CRAM.Native.exs", __DIR__)
 
-  @load_from @config.load_from
-
-  for resource <- @config.external_resources do
-    @external_resource resource
-  end
-
-  @on_load :load_nif
-
-  @doc false
-  def load_nif do
-    {otp_app, path} = @load_from
-    load_path = otp_app |> Application.app_dir(path) |> to_charlist()
-    load_nif(load_path)
-  end
-
-  @doc false
-  def load_nif(load_path) when is_list(load_path) do
-    case :erlang.load_nif(load_path, 0) do
-      :ok -> :ok
-      {:error, {:reload, _reason}} -> :ok
-      {:error, _reason} -> :ok
-    end
-  end
+  use RustlerPrecompiled,
+    otp_app: :cram,
+    crate: "cram_nif",
+    path: "native/cram_nif",
+    mode: :release,
+    base_url: "#{github_url}/releases/download/v#{version}",
+    version: version,
+    targets: [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-pc-windows-msvc"
+    ],
+    force_build:
+      System.get_env("CRAM_BUILD") in ["1", "true"] or
+        System.get_env("RUSTLER_PRECOMPILED_FORCE_BUILD") in ["1", "true"] or
+        Mix.env() in [:dev, :test, :docs] or
+        not File.exists?(checksum_path)
 
   @doc false
   def open(_source, _references, _batch_size), do: {:error, :native_unavailable, ""}

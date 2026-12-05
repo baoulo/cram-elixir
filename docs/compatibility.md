@@ -44,8 +44,10 @@ NULL, EXTERNAL, GOLOMB (deprecated), HUFFMAN, BYTE_ARRAY_LEN, BYTE_ARRAY_STOP, B
 
 | Platform | CI | This workspace |
 | --- | --- | --- |
-| Linux x86_64 | `.github/workflows/ci.yml` on `ubuntu-latest`, Elixir 1.20.2 / OTP 28.3, **not run** | not run |
-| macOS arm64 | same workflow on `macos-14`, **not run** | Elixir 1.20.2 / OTP 28.3.1, Rust 1.97.1, `mix ci` passed locally |
+| Linux x86_64 | `.github/workflows/ci.yml` on `ubuntu-latest`: Elixir 1.20/OTP 29, 1.19/OTP 28, 1.18/OTP 27. **not run** | not run |
+| macOS arm64 | Elixir tests are not on this platform. The NIF job builds `aarch64-apple-darwin`. **not run** | Elixir 1.20.2 / OTP 28.3.1, Rust 1.97.1. Compile, tests, Credo, doctor, Clippy, and `cargo test` passed locally |
+
+The NIF job also builds `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc` (NIF 2.15). Those jobs are **not run**. Musl is not a target.
 
 ## Known limitations
 

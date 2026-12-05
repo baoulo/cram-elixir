@@ -6,18 +6,18 @@ on:
 
 jobs:
   test:
-    name: test (${{ matrix.os }}, OTP ${{ matrix.otp }})
-    runs-on: ${{ matrix.os }}
+    name: test (${{ matrix.elixir }}/OTP ${{ matrix.otp }})
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            otp: "28.3"
-            elixir: "1.20.2"
-          - os: macos-14
-            otp: "28.3"
-            elixir: "1.20.2"
+          - elixir: "1.20"
+            otp: "29"
+          - elixir: "1.19"
+            otp: "28"
+          - elixir: "1.18"
+            otp: "27"
 
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +25,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.97.1
+          components: rustfmt, clippy
 
       - uses: erlef/setup-beam@v1
         with:
@@ -33,17 +34,13 @@ jobs:
 
       - name: Install samtools
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            sudo apt-get update
-            sudo apt-get install -y samtools
-          else
-            brew install samtools
-          fi
+          sudo apt-get update
+          sudo apt-get install -y samtools
 
       - name: Dependencies
         run: mix deps.get
 
-      # Keep this list aligned with `ci/1` in mix.exs.
+      # Keep this list aligned with the Mix steps in `ci/1` in mix.exs.
       - name: Compile
         run: mix compile --warnings-as-errors
 
@@ -61,3 +58,64 @@ jobs:
 
       - name: Docs
         run: mix docs --warnings-as-errors
+
+      # Once per workflow. `mix ci` runs the same three commands.
+      - name: Rust fmt, clippy, and tests
+        if: matrix.elixir == '1.18' && matrix.otp == '27'
+        working-directory: native/cram_nif
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+  # Same targets as `.github/workflows/release.yml`. Artifacts only; a tag attaches them.
+  # Leave `use-cross` empty when cross is not needed. The string "false" is truthy
+  # to philss/rustler-precompiled-action and makes it install cross.
+  nifs:
+    name: NIF ${{ matrix.nif }} · ${{ matrix.job.target }}
+    runs-on: ${{ matrix.job.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        nif: ["2.15"]
+        job:
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04, use-cross: true }
+          - { target: x86_64-pc-windows-msvc, os: windows-2022 }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project version
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^[[:space:]]*@version "\(.*\)"/\1/p' mix.exs | head -n1)
+          echo "PROJECT_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+          targets: ${{ matrix.job.target }}
+
+      - name: Build precompiled NIF
+        id: build-crate
+        uses: philss/rustler-precompiled-action@v1.1.5
+        with:
+          project-name: cram_nif
+          project-version: ${{ env.PROJECT_VERSION }}
+          target: ${{ matrix.job.target }}
+          nif-version: ${{ matrix.nif }}
+          use-cross: ${{ matrix.job.use-cross }}
+          cross-version: ${{ matrix.job.cross-version || 'from-source' }}
+          project-dir: native/cram_nif
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nif-${{ matrix.job.target }}-nif${{ matrix.nif }}
+          path: ${{ steps.build-crate.outputs.file-path }}
+          if-no-files-found: error
+          retention-days: 14

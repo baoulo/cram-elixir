@@ -37,6 +37,6 @@ Stage 3 will vendor the pin in `native/cram_nif/Cargo.lock`. The NIF receives se
 
 ## Toolchain actually used
 
-The prompt's parent `.tool-versions` lists Elixir 1.20.2 and Erlang 29.0.4. OTP 29 is not installed here. This repo pins Elixir `1.20.2-otp-28` and Erlang `28.3.1` (erts 16.2). CI asks `erlef/setup-beam` for Elixir 1.20.2 and OTP 28.3. If a runner image cannot provide that pair, the job is **not run**, not passed.
+The prompt's parent `.tool-versions` lists Elixir 1.20.2 and Erlang 29.0.4. OTP 29 is not installed here. This repo pins Elixir `1.20.2-otp-28` and Erlang `28.3.1` (erts 16.2). CI asks `erlef/setup-beam` for Elixir 1.20/OTP 29, 1.19/OTP 28, and 1.18/OTP 27 on `ubuntu-latest`. If a runner image cannot provide a pair, that job is **not run**, not passed.
 
 samtools 1.25 / htslib 1.25 is installed locally (`/opt/homebrew/bin/samtools`). Stage 0 tests do not call it.

@@ -1,6 +1,6 @@
 # Release checklist
 
-A release is the tag `vX.Y.Z`. The tag must match `version` in `mix.exs`. Pushing that tag runs `.github/workflows/release.yml`: the test matrix, then Hex publish, then a GitHub release. The release notes are `docs/release-notes/release-notes-vX.Y.Z.md` when that file exists. Otherwise the workflow uses the newest `CHANGELOG.md` section.
+A release is the tag `vX.Y.Z`. The tag must match `version` in `mix.exs`. Pushing that tag runs `.github/workflows/release.yml`: the test matrix, then one precompiled NIF per target. Those archives are the GitHub release assets. The publish job writes `checksum-Elixir.CRAM.Native.exs` from those assets and includes it in the Hex package. The release notes are `docs/release-notes/release-notes-vX.Y.Z.md` when that file exists. Otherwise the workflow uses the newest `CHANGELOG.md` section.
 
 The repository secret `HEX_API_KEY` must be set before the first publish. The workflow publishes only from `baoulo/cram-elixir`.
 

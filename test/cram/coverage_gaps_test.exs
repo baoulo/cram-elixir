@@ -265,11 +265,6 @@ defmodule CRAM.CoverageGapsTest do
     assert :ok = CRAM.close(bare)
   end
 
-  test "reloading the NIF and a missing library both report success" do
-    assert :ok = CRAM.Native.load_nif()
-    assert :ok = CRAM.Native.load_nif(~c"/this/is/not/a/nif")
-  end
-
   test "the cache reports a directory entry and a directory that cannot be written", %{dir: dir} do
     File.mkdir!(Path.join(dir, "readonly"))
     cache_dir = Path.join(dir, "cache")

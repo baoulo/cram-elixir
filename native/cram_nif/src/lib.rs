@@ -492,7 +492,7 @@ fn copy_bytes(bytes: impl AsRef<[u8]>) -> Vec<u8> {
 }
 
 fn decode_hex(bytes: &[u8]) -> Option<Vec<u8>> {
-    if bytes.is_empty() || bytes.len() % 2 != 0 {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(2) {
         return None;
     }
 

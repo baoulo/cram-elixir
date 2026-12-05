@@ -36,7 +36,7 @@ def deps do
 end
 ```
 
-Requires Elixir `~> 1.18` and Rust 1.91 or newer to compile the decoder. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1.
+Requires Elixir `~> 1.18`. A prod build downloads a precompiled NIF for NIF version 2.15. The targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc`. `:dev` and `:test` compile from source, as does `CRAM_BUILD=1`. A source build needs Rust 1.91 or newer. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1.
 
 ### Open and inspect
 

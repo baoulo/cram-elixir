@@ -36,7 +36,8 @@ defmodule CRAM.MixProject do
 
   defp deps do
     [
-      {:rustler, "~> 0.38.0", runtime: false},
+      {:rustler, "~> 0.38.0", optional: true, runtime: false},
+      {:rustler_precompiled, "~> 0.10"},
       {:stream_data, "~> 1.2", only: [:dev, :test]},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
@@ -67,6 +68,7 @@ defmodule CRAM.MixProject do
         native/cram_nif/Cargo.toml
         native/cram_nif/Cargo.lock
         native/cram_nif/src
+        checksum-*.exs
         mix.exs
         README.md
         CHANGELOG.md
@@ -109,27 +111,57 @@ defmodule CRAM.MixProject do
       {"docs --warnings-as-errors", :dev}
     ]
 
-    Enum.each(steps, fn {task, env} ->
-      Mix.shell().info(IO.ANSI.format([:bright, "==> mix #{task}", :reset]))
+    Enum.each(steps, &run_mix/1)
 
-      mix_executable =
-        System.find_executable("mix") ||
-          Mix.raise("Could not find `mix` executable on PATH")
-
-      {_, exit_code} =
-        System.cmd(mix_executable, String.split(task),
-          env: [{"MIX_ENV", to_string(env)}],
-          into: IO.stream(:stdio, :line),
-          stderr_to_stdout: true
-        )
-
-      if exit_code != 0 do
-        Mix.raise("mix #{task} failed (exit code #{exit_code})")
-      end
-    end)
+    Enum.each(
+      [
+        ~w(fmt --check),
+        ~w(clippy --all-targets -- -D warnings),
+        ~w(test)
+      ],
+      &run_cargo/1
+    )
 
     Mix.shell().info(
       IO.ANSI.format([:green, :bright, "\nAll verification checks passed!", :reset])
     )
+  end
+
+  defp run_mix({task, env}) do
+    Mix.shell().info(IO.ANSI.format([:bright, "==> mix #{task}", :reset]))
+
+    mix_executable =
+      System.find_executable("mix") ||
+        Mix.raise("Could not find `mix` executable on PATH")
+
+    {_, exit_code} =
+      System.cmd(mix_executable, String.split(task),
+        env: [{"MIX_ENV", to_string(env)}],
+        into: IO.stream(:stdio, :line),
+        stderr_to_stdout: true
+      )
+
+    if exit_code != 0 do
+      Mix.raise("mix #{task} failed (exit code #{exit_code})")
+    end
+  end
+
+  defp run_cargo(args) do
+    Mix.shell().info(IO.ANSI.format([:bright, "==> cargo #{Enum.join(args, " ")}", :reset]))
+
+    cargo =
+      System.find_executable("cargo") ||
+        Mix.raise("Could not find `cargo` executable on PATH")
+
+    {_, exit_code} =
+      System.cmd(cargo, args,
+        cd: "native/cram_nif",
+        into: IO.stream(:stdio, :line),
+        stderr_to_stdout: true
+      )
+
+    if exit_code != 0 do
+      Mix.raise("cargo #{Enum.join(args, " ")} failed (exit code #{exit_code})")
+    end
   end
 end

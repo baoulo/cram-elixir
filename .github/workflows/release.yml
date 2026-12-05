@@ -1,5 +1,10 @@
 name: Release
 
+# Build precompiled NIFs, attach them to the GitHub Release for tag vX.Y.Z,
+# generate checksum-Elixir.CRAM.Native.exs, and publish the Hex package.
+#
+# HEX_API_KEY is the Hex.pm key with publish rights for `cram`.
+
 on:
   push:
     tags:
@@ -11,18 +16,18 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.os }}, OTP ${{ matrix.otp }})
-    runs-on: ${{ matrix.os }}
+    name: test (${{ matrix.elixir }}/OTP ${{ matrix.otp }})
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            otp: "28.3"
-            elixir: "1.20.2"
-          - os: macos-14
-            otp: "28.3"
-            elixir: "1.20.2"
+          - elixir: "1.20"
+            otp: "29"
+          - elixir: "1.19"
+            otp: "28"
+          - elixir: "1.18"
+            otp: "27"
 
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +35,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.97.1
+          components: rustfmt, clippy
 
       - uses: erlef/setup-beam@v1
         with:
@@ -38,17 +44,13 @@ jobs:
 
       - name: Install samtools
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            sudo apt-get update
-            sudo apt-get install -y samtools
-          else
-            brew install samtools
-          fi
+          sudo apt-get update
+          sudo apt-get install -y samtools
 
       - name: Dependencies
         run: mix deps.get
 
-      # Keep this list aligned with `ci/1` in mix.exs.
+      # Keep this list aligned with the Mix steps in `ci/1` in mix.exs.
       - name: Compile
         run: mix compile --warnings-as-errors
 
@@ -67,13 +69,95 @@ jobs:
       - name: Docs
         run: mix docs --warnings-as-errors
 
+      - name: Rust fmt, clippy, and tests
+        if: matrix.elixir == '1.18' && matrix.otp == '27'
+        working-directory: native/cram_nif
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+  # Leave `use-cross` empty when cross is not needed. The string "false" is
+  # truthy to philss/rustler-precompiled-action and makes it install cross.
+  nifs:
+    name: NIF ${{ matrix.nif }} · ${{ matrix.job.target }}
+    runs-on: ${{ matrix.job.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        nif: ["2.15"]
+        job:
+          - { target: aarch64-apple-darwin, os: macos-15 }
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04, use-cross: true }
+          - { target: x86_64-pc-windows-msvc, os: windows-2022 }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project version
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^[[:space:]]*@version "\(.*\)"/\1/p' mix.exs | head -n1)
+          echo "PROJECT_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Assert tag matches mix.exs version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          EXPECTED="v${PROJECT_VERSION}"
+          if [[ "${TAG}" != "${EXPECTED}" ]]; then
+            echo "::error::Tag ${TAG} must equal ${EXPECTED} (mix.exs @version)"
+            exit 1
+          fi
+
+      - name: Release notes
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes="docs/release-notes/release-notes-v${version}.md"
+          if [ ! -f "$notes" ]; then
+            echo "no ${notes}; using the first CHANGELOG.md section"
+            notes="${RUNNER_TEMP}/release-notes.md"
+            awk 'BEGIN {emit = 0} /^## / {emit++; if (emit == 2) exit} emit >= 1 {print}' CHANGELOG.md > "$notes"
+          fi
+          echo "NOTES_FILE=${notes}" >> "$GITHUB_ENV"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+          targets: ${{ matrix.job.target }}
+
+      - name: Build precompiled NIF
+        id: build-crate
+        uses: philss/rustler-precompiled-action@v1.1.5
+        with:
+          project-name: cram_nif
+          project-version: ${{ env.PROJECT_VERSION }}
+          target: ${{ matrix.job.target }}
+          nif-version: ${{ matrix.nif }}
+          use-cross: ${{ matrix.job.use-cross }}
+          cross-version: ${{ matrix.job.cross-version || 'from-source' }}
+          project-dir: native/cram_nif
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: ${{ env.NOTES_FILE }}
+          files: ${{ steps.build-crate.outputs.file-path }}
+
   publish:
     name: Publish
-    needs: test
+    needs: [test, nifs]
     if: github.repository == 'baoulo/cram-elixir'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
@@ -84,8 +168,8 @@ jobs:
 
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "28.3"
-          elixir-version: "1.20.2"
+          otp-version: "29"
+          elixir-version: "1.20"
 
       - name: Dependencies
         run: mix deps.get
@@ -106,20 +190,47 @@ jobs:
       - name: Docs
         run: mix docs --warnings-as-errors
 
-      - name: Publish to Hex.pm
-        env:
-          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
-        run: mix hex.publish --yes
-
-      - name: GitHub release
+      - name: Wait for GitHub Release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          notes="docs/release-notes/release-notes-v${version}.md"
-          if [ ! -f "$notes" ]; then
-            echo "no ${notes}; using the first CHANGELOG.md section"
-            notes="release-notes-v${version}.md"
-            awk 'BEGIN {emit = 0} /^## / {emit++; if (emit == 2) exit} emit >= 1 {print}' CHANGELOG.md > "$notes"
-          fi
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"
+          TAG="${GITHUB_REF_NAME}"
+          EXPECTED=5
+          echo "Waiting for ${EXPECTED} NIF assets on release ${TAG}..."
+          for i in $(seq 1 60); do
+            COUNT=$(gh release view "${TAG}" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+            echo "attempt ${i}: ${COUNT}/${EXPECTED} assets"
+            if [[ "${COUNT}" -ge "${EXPECTED}" ]]; then
+              gh release view "${TAG}" --json assets --jq '.assets[].name'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Timed out waiting for release assets on ${TAG}"
+          exit 1
+
+      - name: Generate checksum-Elixir.CRAM.Native.exs
+        run: |
+          rm -f checksum-Elixir.CRAM.Native.exs
+          CRAM_BUILD=1 mix compile
+          mix rustler_precompiled.download CRAM.Native --all --print --no-config
+          test -f checksum-Elixir.CRAM.Native.exs
+          mix clean
+          rm -rf native/cram_nif/target
+
+      - name: Verify the prod build loads the precompiled NIF
+        env:
+          MIX_ENV: prod
+        run: |
+          mix deps.get
+          mix compile --warnings-as-errors
+          mix hex.build --unpack
+          test -f checksum-Elixir.CRAM.Native.exs
+
+      - name: Publish to Hex.pm
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+          MIX_ENV: dev
+        run: |
+          mix deps.get
+          mix hex.publish --yes
