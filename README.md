@@ -36,7 +36,9 @@ def deps do
 end
 ```
 
-Requires Elixir `~> 1.18`. A prod build downloads a precompiled NIF for NIF version 2.15. The targets are `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc`. `:dev` and `:test` compile from source, as does `CRAM_BUILD=1`. A source build needs Rust 1.91 or newer. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1.
+Requires Elixir `~> 1.18`. The Hex package downloads a precompiled NIF in every Mix environment, including `:dev` and `:test`. Rust is not required for that install. The archives are NIF 2.15 for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `x86_64-pc-windows-msvc`. Musl is not a target.
+
+`CRAM_BUILD=1` compiles the decoder from source. That needs Rust 1.91 or newer and `{:rustler, "~> 0.38.0", optional: true, runtime: false}` in the application that depends on `cram`. A git checkout of this repository has no `checksum-Elixir.CRAM.Native.exs`, so it compiles from source as well. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1.
 
 ### Open and inspect
 

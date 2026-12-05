@@ -4,7 +4,7 @@
 
 Read CRAM 3.0 and 3.1. Inspection is Elixir. Record decoding and region queries are delegated to noodles-cram 0.103.0. Writing is unsupported.
 
-- CI and the release workflow build a precompiled NIF (NIF 2.15) for five targets. A prod install downloads the matching archive. `:dev` and `:test` compile from source.
+- CI and the release workflow build a precompiled NIF (NIF 2.15) for five targets. A Hex install downloads the matching archive in every Mix environment, including `:dev` and `:test`. `CRAM_BUILD=1`, or a checkout with no checksum file, compiles from source.
 - `mix ci` runs `cargo fmt --check`, Clippy with warnings denied, and `cargo test` for `native/cram_nif`.
 
 ### Stage 5

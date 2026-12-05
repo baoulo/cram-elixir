@@ -3,8 +3,8 @@ defmodule CRAM.Native do
   Internal. Loads the noodles-cram NIF. Not part of the supported API.
   """
 
-  # Prod builds download a precompiled archive from the GitHub release.
-  # This checkout has no checksum file, and `:dev` / `:test` compile the crate.
+  # The Hex package includes the checksum file, so `:dev` and `:test` download
+  # the NIF. `CRAM_BUILD=1`, or a checkout with no checksum file, compiles it.
 
   mix_config = Mix.Project.config()
   version = mix_config[:version]
@@ -28,7 +28,6 @@ defmodule CRAM.Native do
     force_build:
       System.get_env("CRAM_BUILD") in ["1", "true"] or
         System.get_env("RUSTLER_PRECOMPILED_FORCE_BUILD") in ["1", "true"] or
-        Mix.env() in [:dev, :test, :docs] or
         not File.exists?(checksum_path)
 
   @doc false

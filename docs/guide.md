@@ -50,6 +50,8 @@ A missing name is `reason: :reference_missing`. A checksum that does not match i
 
 `CRAM.stream/2` and `CRAM.read/2` decode CRAM 3.0 and 3.1 through a Rustler NIF pinned to noodles-cram 0.103.0. Elixir resolves references first and passes `{name, md5, sequence}` in. The NIF builds an in-memory FASTA repository and does not open a socket.
 
+The Hex package downloads that NIF while compiling, in `:dev` and in `:test`. The supported targets are macOS arm64, macOS x86_64, Linux x86_64, Linux arm64, and Windows x86_64, all NIF 2.15. `CRAM_BUILD=1` compiles the crate instead and needs Rust 1.91 or newer. A clone of this repository has no checksum file, so it compiles the crate too.
+
 Each call returns at most `:batch_size` records (default 256). Halting the stream sets a cancellation flag checked between records. `%CRAM.Alignment` positions are SAM 1-based. A missing position, sequence, or quality is `nil`. Unknown tags are kept.
 
 `:limit` stops after that many records. If the shared library does not load, inspection still works and decode returns `reason: :native_unavailable`. A container the crate cannot decode returns `%CRAM.Error{}` instead of aborting the VM.

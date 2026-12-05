@@ -2,7 +2,9 @@
 
 ## Setup
 
-Elixir `~> 1.18`. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1 in `.tool-versions`. CI runs Elixir 1.20/OTP 29, 1.19/OTP 28, and 1.18/OTP 27 on `ubuntu-latest`, and builds precompiled NIFs for the five targets in `.github/workflows/ci.yml`. `:dev` and `:test` compile the decoder from source. Rust 1.91 or newer is required for that build. samtools is the differential oracle and is not linked. Tests tagged `:samtools` are skipped when the binary is absent, and a report must say **not run** rather than passed.
+Elixir `~> 1.18`. This checkout pins Elixir 1.20.2 / OTP 28.3 and Rust 1.97.1 in `.tool-versions`. CI runs Elixir 1.20/OTP 29, 1.19/OTP 28, and 1.18/OTP 27 on `ubuntu-latest`, and builds precompiled NIFs for the five targets in `.github/workflows/ci.yml`.
+
+People who install `cram` from Hex download a precompiled NIF in `:dev` and `:test`. They do not need Rust. This checkout does not contain `checksum-Elixir.CRAM.Native.exs`, so `mix test` here compiles `native/cram_nif`. Rust 1.91 or newer is required for that build. `CRAM_BUILD=1` forces a source build for a Hex install too. samtools is the differential oracle and is not linked. Tests tagged `:samtools` are skipped when the binary is absent, and a report must say **not run** rather than passed.
 
 ```shell
 mix deps.get
