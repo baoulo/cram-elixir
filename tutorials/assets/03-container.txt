@@ -1,0 +1,4 @@
+container
+  int32 length | ITF-8 fields | landmarks | CRC32
+  block: method, content type, content id, sizes, payload, CRC32
+  slice: compression header, slice header, core, external blocks

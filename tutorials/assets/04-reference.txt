@@ -1,0 +1,3 @@
+read bases = reference span, rewritten by read features
+slice MD5 must match those reference bases
+embedded block id -1 and a zero MD5 mean no external fetch

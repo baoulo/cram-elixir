@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:sq0	LN:8	M5:be19336b7e15968f7ac7dc82493d9cd8
+read1	0	sq0	1	60	8M	*	0	0	TTCACCCA	IIIIIIII	RG:Z:g1
+read2	4	*	0	0	*	*	0	0	AAAA	*	xx:i:3	XH:H:41

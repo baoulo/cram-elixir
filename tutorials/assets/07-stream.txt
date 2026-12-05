@@ -1,0 +1,5 @@
+Elixir stream
+  -> resolve references, or pass none
+  -> NIF batch on the dirty CPU scheduler, capped by batch_size
+  -> %CRAM.Alignment{}
+  -> halt sets the cancellation flag and does not request the next batch

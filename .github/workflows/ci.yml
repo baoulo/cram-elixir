@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, OTP ${{ matrix.otp }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            otp: "28.3"
+            elixir: "1.20.2"
+          - os: macos-14
+            otp: "28.3"
+            elixir: "1.20.2"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Install samtools
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y samtools
+          else
+            brew install samtools
+          fi
+
+      - name: Dependencies
+        run: mix deps.get
+
+      # Keep this list aligned with `ci/1` in mix.exs.
+      - name: Compile
+        run: mix compile --warnings-as-errors
+
+      - name: Format
+        run: mix format --check-formatted
+
+      - name: Credo
+        run: mix credo --strict
+
+      - name: Doctor
+        run: mix doctor
+
+      - name: Tests
+        run: mix test --cover
+
+      - name: Docs
+        run: mix docs --warnings-as-errors

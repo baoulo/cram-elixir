@@ -1,0 +1,3 @@
+works: inspect 3.0/3.1, decode via pinned noodles-cram, CRAI region query
+does not: write, CRAM 2.1 decode, network reference unless allow_network: true
+codecs: delegated, not reimplemented in Elixir

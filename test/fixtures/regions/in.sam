@@ -1,0 +1,5 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:sq0	LN:8	M5:be19336b7e15968f7ac7dc82493d9cd8
+read1	0	sq0	1	60	4M	*	0	0	TTCA	IIII
+read3	0	sq0	5	60	4M	*	0	0	CCCA	IIII
+read2	4	*	0	0	*	*	0	0	AAAA	*

@@ -1,0 +1,4 @@
+caller FASTA -> normalize -> MD5 -> accept or error
+                         \-> cache file named by checksum
+Refget URL -> only if allow_network: true
+raw slice header -> external_reference flag, no fetch during inspection

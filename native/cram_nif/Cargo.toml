@@ -1,0 +1,18 @@
+[package]
+name = "cram_nif"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+name = "cram_nif"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+noodles-core = "=0.21.0"
+noodles-cram = "=0.103.0"
+noodles-fasta = "=0.69.0"
+noodles-sam = "=0.94.0"
+rustler = "=0.38.0"

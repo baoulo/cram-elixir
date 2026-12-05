@@ -1,0 +1,125 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, OTP ${{ matrix.otp }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            otp: "28.3"
+            elixir: "1.20.2"
+          - os: macos-14
+            otp: "28.3"
+            elixir: "1.20.2"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Install samtools
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y samtools
+          else
+            brew install samtools
+          fi
+
+      - name: Dependencies
+        run: mix deps.get
+
+      # Keep this list aligned with `ci/1` in mix.exs.
+      - name: Compile
+        run: mix compile --warnings-as-errors
+
+      - name: Format
+        run: mix format --check-formatted
+
+      - name: Credo
+        run: mix credo --strict
+
+      - name: Doctor
+        run: mix doctor
+
+      - name: Tests
+        run: mix test --cover
+
+      - name: Docs
+        run: mix docs --warnings-as-errors
+
+  publish:
+    name: Publish
+    needs: test
+    if: github.repository == 'baoulo/cram-elixir'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28.3"
+          elixir-version: "1.20.2"
+
+      - name: Dependencies
+        run: mix deps.get
+
+      - name: Tag matches mix.exs
+        run: |
+          mix compile
+          version="${GITHUB_REF_NAME#v}"
+          mix_version="$(mix eval 'IO.write(Mix.Project.config()[:version])' | awk 'NF { line = $0 } END { printf "%s", line }')"
+          if [ "$version" != "$mix_version" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match mix.exs version ${mix_version}"
+            exit 1
+          fi
+
+      - name: Doctor
+        run: mix doctor
+
+      - name: Docs
+        run: mix docs --warnings-as-errors
+
+      - name: Publish to Hex.pm
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes="docs/release-notes/release-notes-v${version}.md"
+          if [ ! -f "$notes" ]; then
+            echo "no ${notes}; using the first CHANGELOG.md section"
+            notes="release-notes-v${version}.md"
+            awk 'BEGIN {emit = 0} /^## / {emit++; if (emit == 2) exit} emit >= 1 {print}' CHANGELOG.md > "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"

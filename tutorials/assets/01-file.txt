@@ -1,0 +1,1 @@
+CRAM | major | minor | file id (20 bytes) | header container | data containers | EOF (38 bytes)
